@@ -32,6 +32,7 @@ use Unicode::Regex::Set();
 
 use lib "${FindBin::Bin}/lib";
 
+binmode $DB::OUT,'utf8' if $^P;
 my $start_time = time();
 my $now = DateTime->now->strftime('%a %e %b %l:%M:%S %P');
 
@@ -51,11 +52,11 @@ my $API_VERSION     = 0;
 my $CLDR_VERSION    = '46.1';
 
 # This is the build number against the CLDR revision
-my $REVISION        = 0;
+my $REVISION        = 1;
 
 # This is the trial revision for unstable releases. Set to '' for the first trial release
 # after that start counting from 1
-my $TRIAL_REVISION  = '1';
+my $TRIAL_REVISION  = '';
 
 # $RELEASE_STATUS relates to the CPAN status it can be one of 'stable', for a
 # full release or 'unstable' for a developer release
@@ -2430,27 +2431,48 @@ EOT
 
 sub process_exemplar_characters {
     my ($file, $xpath) = @_;
-
     vsay "Processing Exemplar Characters";
     my $characters = findnodes($xpath, '/ldml/characters/exemplarCharacters');
     return unless $characters->size;
 
     my @characters = $characters->get_nodelist;
-    my %data;
+    my (%data, %chars);
     foreach my $node (@characters) {
         my $regex = $node->getChildNode(1)->getValue;
         next if $regex =~ /^\[\s*\]/;
         my $type = $node->getAttribute('type');
         $type ||= 'main';
+        # Find min and max code points so we can test for characters
+        my ($entries) = $regex =~ m{\A \s* \[ (.*) \] \s* \z}msx;
+        my ($min, $max) = (0x10FFF, 0);
+        $entries =~ s/\\(.)/$1/g;
+        foreach my $char ($entries =~ /(\S)/gu) {
+            my $ord = ord $char;
+            $min = $min > $ord ? $ord : $min;
+            $max = $max < $ord ? $ord : $max;
+        }
         if ($type eq 'index') {
-            my ($entries) = $regex =~ m{\A \s* \[ (.*) \] \s* \z}msx;
             $entries = join "', '", split( /\s+/, $entries);
+            $chars{index} = "['$entries']";
             $entries =~ s{\{\}}{}g;
             $data{index} = "['$entries'],";
         }
         else {
             $regex = unicode_to_perl($regex);
             $data{$type} = "qr{$regex},";
+            my $test = qr{$regex}u;
+            my @chars = ();
+            for my $ord ($min .. $max) {
+                my $char = chr $ord;
+                if ($char =~ $test) {
+                    $char =~ s/>/\\>/g;
+                    $char =~ s/</\\</g;
+                    $char =~ s/,/> , ',' , qw</g;
+                    $char =~ s/#/> , '#' , qw</g;
+                    push @chars, $char;
+                }
+            }
+            $chars{$type} = '[qw<' . join (' ', @chars) . '>]';
         }
     }
     print $file <<EOT;
@@ -2475,6 +2497,38 @@ EOT
 EOFILE
 if ($data{index}) {
     say $file "\t\treturn { index => $data{index} };"
+}
+else {
+    say $file "\t\treturn {};";
+}
+
+say $file <<EOFILE;
+},
+);
+
+EOFILE
+
+    print $file <<EOT;
+has 'all_characters' => (
+\tis\t\t\t=> 'ro',
+\tisa\t\t\t=> HashRef,
+\tinit_arg\t=> undef,
+\tdefault\t\t=> \$^V ge v5.18.0
+\t? eval <<'EOT'
+\tsub {
+\t\treturn {
+EOT
+    foreach my $type (sort keys %chars) {
+        say $file "\t\t\t$type => $chars{$type},";
+    }
+    print $file <<EOFILE;
+\t\t};
+\t},
+EOT
+: sub {
+EOFILE
+if ($data{index}) {
+    say $file "\t\treturn { index => $chars{index} };"
 }
 else {
     say $file "\t\treturn {};";

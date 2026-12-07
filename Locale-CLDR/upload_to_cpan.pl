@@ -8,7 +8,16 @@ use FindBin;
 use File::Spec;
 use List::Util qw( uniq );
 
+# Set $base_only to 1 if only the base package should be uploaded
+# Set to 0 otherwise
+my $base_only = 1;
+
+#Set $skip_base to 1 if the base package has already been uploaded
+# Set to 0 otherwise
+my $skip_base = 0
+
 my $last = shift;
+$last //= 'Base' if $skip_base;
 
 die "Config file upload_config.txt not found\n"
     unless -f './upload_config.txt';
@@ -77,6 +86,7 @@ foreach my $directory ( @directories ) {
         sleep 300;
         redo;
     }
+    exit if $base_only;
     sleep( ( $directory eq 'Base' || $directory eq 'En' || $directory eq 'Fr' || $directory eq 'No' || $directory eq 'Zh') ? 600 : 120 ); 
     # Sleep for 10 minutes after uploading the Base package and each of the parent packages and 2 minutes after each of the other
     # packages to give PAUSE time to process each package
