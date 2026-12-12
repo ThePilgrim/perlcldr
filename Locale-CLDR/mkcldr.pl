@@ -60,7 +60,7 @@ my $TRIAL_REVISION  = '';
 
 # $RELEASE_STATUS relates to the CPAN status it can be one of 'stable', for a
 # full release or 'unstable' for a developer release
-my $RELEASE_STATUS = 'unstable';
+my $RELEASE_STATUS = 'stable';
 
 # USER CHANGEABLE VARIABLES END
 

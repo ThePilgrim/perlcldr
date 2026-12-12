@@ -14,7 +14,7 @@ Version 0.46.1
 
 This module provides a locale object you can use to localise your output.
 The localisation data comes from the Unicode Common Locale Data Repository.
-Most of this code can be used with Perl version 5.10.1 or above. There are a
+Most of this code can be used with Perl version 5.12.1 or above. There are a
 few parts of the code that require version 5.18 or above.
 
 =head1 USAGE

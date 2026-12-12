@@ -10,14 +10,16 @@ use List::Util qw( uniq );
 
 # Set $base_only to 1 if only the base package should be uploaded
 # Set to 0 otherwise
-my $base_only = 1;
+my $base_only = 0;
 
 #Set $skip_base to 1 if the base package has already been uploaded
 # Set to 0 otherwise
-my $skip_base = 0
+my $skip_base = 0;
+
+#Set $skip_files to one to just upload bundles
+my $skip_files = 0;
 
 my $last = shift;
-$last //= 'Base' if $skip_base;
 
 die "Config file upload_config.txt not found\n"
     unless -f './upload_config.txt';
@@ -61,7 +63,9 @@ closedir($dir);
                                             : $a cmp $b
     } @directories;
 
+shift @directories if $skip_base;
 foreach my $directory ( @directories ) {
+    last if $skip_files;
     # Skip bundles until all distributions uploaded
     next if ($directory eq 'Bundles');
 
